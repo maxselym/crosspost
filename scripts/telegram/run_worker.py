@@ -91,7 +91,7 @@ async def print_preview(database: Database) -> int:
 
 
 async def publish(args: argparse.Namespace, database: Database) -> int:
-    """Публикует доставки по одной, максимум args.limit штук."""
+    """Публикует ожидающие доставки до опустошения очереди или достижения лимита."""
     session = AiohttpSession(timeout=settings.upload_timeout_seconds)
     bot = Bot(
         token=settings.tg_bot_token.get_secret_value(),
@@ -112,7 +112,7 @@ async def publish(args: argparse.Namespace, database: Database) -> int:
                 work_dir=args.work_dir,
             )
 
-            while processed < args.limit:
+            while args.limit == 0 or processed < args.limit:
                 if not await worker.process_next():
                     logger.info("Очередь Telegram пуста")
                     break
@@ -167,8 +167,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--limit",
         type=int,
-        default=1,
-        help="максимальное число доставок за один запуск",
+        default=0,
+        help="максимальное число доставок за запуск; 0 — обработать всю очередь",
     )
     parser.add_argument(
         "--recover",
