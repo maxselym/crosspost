@@ -287,7 +287,7 @@ flowchart LR
 
 Эти методы покрыты пятью асинхронными тестами (`tests/test_database_deliveries.py`): все 5 проходят. Проверки Ruff для двух файлов проходят, форматирование соответствует Ruff. Telegram worker реализован и покрыт тестами; lease и полноценный reconciler не реализованы.
 
-**Ограничение, которое нужно решить до интеграции альбомов с worker:** `send_media_group()` возвращает несколько объектов `Message`, тогда как текущее поле `deliveries.remote_message_id` хранит один идентификатор. Нужно определить способ сохранения всех ID альбома (например, отдельное поле/таблица или JSON-массив) до проектирования финального контракта worker.
+**Хранение результата альбома:** `send_media_group()` возвращает несколько объектов `Message`. Telegram worker сохраняет все ID в `deliveries.remote_message_id`: одиночный ID — строкой, несколько ID — JSON-массивом. Это поведение покрыто тестом worker.
 
 
 - Ключ дедупликации: `UNIQUE(vk_group_id, vk_post_id)` — для сообщества `227892646`.
@@ -358,7 +358,7 @@ crosspost/
 └── pyproject.toml
 ```
 
-Дополнительно в корне находятся `.env`, `.env.example`, `.gitignore`, `.python-version`, `pyproject.toml`, `README.md`, `uv.lock`. В `pyproject.toml` зафиксированы Python `>=3.12`, `aiogram`, `aiosqlite`, `httpx`, `pydantic-settings`, `yt-dlp`; dev-зависимости — `pytest`, `pytest-asyncio`, `respx`, `ruff`. `src/crosspost/telegram/worker.py` создан, но пока пустой; это не реализованный worker. MAX пока содержит проверочные скрипты; выделенный production-клиент ещё предстоит реализовать. Дерево отражает известное состояние проекта на 26.11.2026; перед дальнейшим изменением структуры его следует сверить с фактическим `tree /f`.
+Дополнительно в корне находятся `.env`, `.env.example`, `.gitignore`, `.python-version`, `pyproject.toml`, `README.md`, `uv.lock`. В `pyproject.toml` зафиксированы Python `>=3.12`, `aiogram`, `aiosqlite`, `httpx`, `pydantic-settings`, `yt-dlp`; dev-зависимости — `pytest`, `pytest-asyncio`, `respx`, `ruff`. `src/crosspost/telegram/worker.py` реализует Telegram delivery worker; его тесты находятся в `tests/test_telegram_worker.py`. Диагностические команды очереди находятся в `scripts/telegram/`. MAX пока содержит проверочные скрипты; выделенный production-клиент ещё предстоит реализовать. Дерево отражает известное состояние GitHub на 01.12.2026.
 
 ### 4.2. Целевая структура размещения на VDS
 
