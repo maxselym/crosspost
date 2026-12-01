@@ -55,17 +55,18 @@ async def test_get_wall_posts_since_paginates_and_stops_before_older_posts():
         offset = int(request.url.params["offset"])
         pages = {
             0: [
+                {"id": 138, "date": 100, "is_pinned": 1, "text": "pinned"},
                 {"id": 4, "date": 400, "text": "newest"},
                 {"id": 3, "date": 300, "text": "new"},
             ],
-            2: [
+            3: [
                 {"id": 2, "date": 200, "text": "on boundary"},
                 {"id": 1, "date": 199, "text": "older"},
             ],
         }
         return httpx.Response(
             200,
-            json={"response": {"count": 4, "items": pages[offset]}},
+            json={"response": {"count": 3, "items": pages[offset]}},
         )
 
     with respx.mock(base_url="https://api.vk.com") as router:
@@ -75,15 +76,16 @@ async def test_get_wall_posts_since_paginates_and_stops_before_older_posts():
             posts = await vk.get_wall_posts_since(
                 owner_id=-123456,
                 since_timestamp=200,
-                count=2,
+                count=3,
             )
 
         assert [post["id"] for post in posts] == [4, 3, 2]
+        assert all(call.request.url.params["count"] == "3" for call in route.calls)
         assert [int(call.request.url.params["offset"]) for call in route.calls] == [
             0,
-            2,
+            3,
         ]
-        assert all(call.request.url.params["count"] == "2" for call in route.calls)
+
 
 
 @pytest.mark.asyncio

@@ -83,7 +83,16 @@ class VKClient:
                 if "date" not in post:
                     raise RuntimeError("VK wall.get returned a post without date")
 
-                if int(post["date"]) < since_timestamp:
+                post_date = int(post["date"])
+
+                # Закреплённая запись не участвует
+                # в проверке хронологической границы.
+                if post.get("is_pinned", 0):
+                    if post_date >= since_timestamp:
+                        posts.append(post)
+                    continue
+
+                if post_date < since_timestamp:
                     return posts
 
                 posts.append(post)
