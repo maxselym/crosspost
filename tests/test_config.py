@@ -37,7 +37,9 @@ def read_env_example() -> dict[str, str]:
     return values
 
 
-def test_valid_settings_apply_defaults() -> None:
+def test_valid_settings_apply_defaults(monkeypatch) -> None:
+    monkeypatch.delenv("MAX_CA_FILE", raising=False)
+
     settings = build_settings()
 
     assert settings.http_timeout_seconds == 20.0
