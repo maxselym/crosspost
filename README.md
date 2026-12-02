@@ -1,12 +1,15 @@
 
 **Полезные команды**
-
-
-uv run python scripts/vk/save_recent.py
-
-Переопределить дату:
-
-uv run python scripts/vk/save_recent.py --since 2026-11-20
+<<<<<<< fix/telegram-long-caption-order
+Получение данных со стены vk
+```python
+uv run python scripts/vk/save_recent.py --since 2026-11-30 
+```
+Публикация в Telegram
+```python
+run_worker.py
+```
+---
 **Технический план и фактическое состояние проекта, редакция 11**
 
 
