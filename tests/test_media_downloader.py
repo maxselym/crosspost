@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 import httpx
@@ -57,6 +58,72 @@ async def test_download_media(
 
 
 @pytest.mark.asyncio
+async def test_download_retries_after_429(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://cdn.example.com/rate-limited"
+    destination = tmp_path / "photo.jpg"
+    payload = b"photo-content"
+    delays: list[int] = []
+
+    async def fake_sleep(seconds: int) -> None:
+        delays.append(seconds)
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+
+    with respx.mock:
+        route = respx.get(url).mock(
+            side_effect=[
+                httpx.Response(429),
+                httpx.Response(429),
+                httpx.Response(200, content=payload),
+            ]
+        )
+
+        async with httpx.AsyncClient() as client:
+            downloader = MediaDownloader(client)
+            result = await downloader.download(url, destination)
+
+    assert route.call_count == 3
+    assert delays == [5, 5]
+    assert result == destination
+    assert destination.read_bytes() == payload
+    assert not list(tmp_path.glob(".*.part"))
+
+
+@pytest.mark.asyncio
+async def test_download_stops_after_three_429_responses(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://cdn.example.com/always-limited"
+    destination = tmp_path / "photo.jpg"
+    destination.write_bytes(b"old-content")
+    delays: list[int] = []
+
+    async def fake_sleep(seconds: int) -> None:
+        delays.append(seconds)
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+
+    with respx.mock:
+        route = respx.get(url).mock(return_value=httpx.Response(429))
+
+        async with httpx.AsyncClient() as client:
+            downloader = MediaDownloader(client)
+
+            with pytest.raises(httpx.HTTPStatusError) as error:
+                await downloader.download(url, destination)
+
+    assert error.value.response.status_code == 429
+    assert route.call_count == 3
+    assert delays == [5, 5]
+    assert destination.read_bytes() == b"old-content"
+    assert not list(tmp_path.glob(".*.part"))
+
+
+@pytest.mark.asyncio
 async def test_download_http_error(
     tmp_path: Path,
 ) -> None:
@@ -72,7 +139,7 @@ async def test_download_http_error(
             with pytest.raises(httpx.HTTPStatusError):
                 await downloader.download(url, destination)
 
-    assert route.called
+    assert route.call_count == 1
     assert not destination.exists()
     assert not list(tmp_path.glob(".*.part"))
 
