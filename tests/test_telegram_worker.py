@@ -20,6 +20,7 @@ class FakePublisher:
         self.text_messages: list[tuple[str, str | None]] = []
         self.photo_messages: list[tuple[Any, str | None, str | None]] = []
         self.album_messages: list[tuple[list, str | None, str | None]] = []
+        self.call_order: list[str] = []
         self.errors: list[BaseException | None] = []
         self._next_message_id = 1000
         self.errors: list[BaseException | None] = []
@@ -45,6 +46,7 @@ class FakePublisher:
         *,
         parse_mode: str | None = "HTML",
     ) -> Any:
+        self.call_order.append("text")
         self._register_attempt()
         self.text_messages.append((text, parse_mode))
         return SimpleNamespace(message_id=self._next_id())
@@ -56,6 +58,7 @@ class FakePublisher:
         caption: str | None = None,
         parse_mode: str | None = "HTML",
     ) -> Any:
+        self.call_order.append("photo")
         self._register_attempt()
         self.photo_messages.append((photo, caption, parse_mode))
         return SimpleNamespace(message_id=self._next_id())
@@ -67,6 +70,7 @@ class FakePublisher:
         caption: str | None = None,
         parse_mode: str | None = "HTML",
     ) -> list[Any]:
+        self.call_order.append("album")
         self._register_attempt()
         self.album_messages.append((list(photos), caption, parse_mode))
         return [SimpleNamespace(message_id=self._next_id()) for _ in photos]
@@ -482,7 +486,7 @@ async def test_more_than_ten_photos_are_split(
 
 
 @pytest.mark.asyncio
-async def test_long_text_is_sent_before_photos(
+async def test_long_text_is_attached_to_album_and_remainder_sent_after(
     database: Database,
     publisher: FakePublisher,
     downloader: FakeDownloader,
@@ -493,22 +497,25 @@ async def test_long_text_is_sent_before_photos(
         database,
         13,
         text=long_text,
-        media=[photo_attachment(0)],
+        media=[photo_attachment(position) for position in range(8)],
     )
     worker = make_worker(database, publisher, downloader, work_dir)
 
     assert await worker.process_next() is True
 
-    assert len(publisher.text_messages) == 1
-    assert publisher.text_messages[0][0] == long_text
-    assert publisher.text_messages[0][1] is None
+    assert len(publisher.album_messages) == 1
+    photos, caption, parse_mode = publisher.album_messages[0]
+    assert len(photos) == 8
+    assert caption == long_text[:1024]
+    assert parse_mode is None
 
-    assert len(publisher.photo_messages) == 1
-    assert publisher.photo_messages[0][1] is None
+    assert publisher.text_messages == [(long_text[1024:], None)]
+    assert publisher.call_order == ["album", "text"]
+    assert publisher.photo_messages == []
 
     delivery = await get_telegram_delivery(database, 13)
 
-    assert json.loads(delivery["remote_message_id"]) == [1001, 1002]
+    assert json.loads(delivery["remote_message_id"]) == list(range(1001, 1010))
 
 
 @pytest.mark.asyncio
