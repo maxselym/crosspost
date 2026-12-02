@@ -66,7 +66,7 @@ async def print_preview(database: Database) -> int:
         """
     )
 
-    rows = await cursor.fetchall()
+    rows = list(await cursor.fetchall())
     await cursor.close()
 
     if not rows:
