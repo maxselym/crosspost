@@ -1,4 +1,12 @@
 
+**Полезные команды**
+
+
+uv run python scripts/vk/save_recent.py
+
+Переопределить дату:
+
+uv run python scripts/vk/save_recent.py --since 2026-11-20
 **Технический план и фактическое состояние проекта, редакция 10**
 
 
