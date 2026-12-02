@@ -162,12 +162,14 @@ class TelegramWorker:
         caption: str | None = None
         pending_text = body
 
-        if photo_paths and len(body) <= TELEGRAM_CAPTION_LIMIT:
-            caption = body or None
-            pending_text = ""
+        if photo_paths:
+            caption, pending_text = _split_caption(
+                body,
+                TELEGRAM_CAPTION_LIMIT,
+            )
 
-        # Текст публикуется первым, чтобы подпись не дублировала его.
-        if pending_text:
+        # Если фотографий нет, текст отправляется до остальных медиа.
+        if pending_text and not photo_paths:
             for chunk in _split_text(pending_text, TELEGRAM_MESSAGE_LIMIT):
                 message = await self._publisher.publish_text(
                     chunk,
@@ -175,7 +177,7 @@ class TelegramWorker:
                 )
                 sent_ids.append(message.message_id)
 
-        # Подпись несёт только первый блок фотографий.
+        # Подпись несёт начало текста только в первом блоке фотографий.
         for group in _chunk(photo_paths, ALBUM_MAX_SIZE):
             if len(group) == 1:
                 message = await self._publisher.publish_photo(
@@ -193,6 +195,15 @@ class TelegramWorker:
                 sent_ids.extend(message.message_id for message in messages)
 
             caption = None
+
+        # Продолжение длинного текста публикуется после всех фотографий.
+        if pending_text and photo_paths:
+            for chunk in _split_text(pending_text, TELEGRAM_MESSAGE_LIMIT):
+                message = await self._publisher.publish_text(
+                    chunk,
+                    parse_mode=None,
+                )
+                sent_ids.append(message.message_id)
 
         if not sent_ids:
             raise NothingToPublishError(NOTHING_TO_PUBLISH)
@@ -324,6 +335,35 @@ def _compose_body(text: str, video_urls: list[str], link_urls: list[str]) -> str
         parts.append("\n".join(link_urls))
 
     return "\n\n".join(parts)
+
+
+def _split_caption(text: str, limit: int) -> tuple[str | None, str]:
+    """Разделяет текст на подпись альбома и продолжение без потери разделителя."""
+    remaining = text.strip()
+
+    if not remaining:
+        return None, ""
+
+    if len(remaining) <= limit:
+        return remaining, ""
+
+    window = remaining[:limit]
+    cut = window.rfind("\n\n")
+
+    if cut > 0:
+        cut += 2
+    else:
+        cut = window.rfind("\n")
+        if cut > 0:
+            cut += 1
+        else:
+            cut = window.rfind(" ")
+            if cut > 0:
+                cut += 1
+            else:
+                cut = limit
+
+    return remaining[:cut], remaining[cut:]
 
 
 def _split_text(text: str, limit: int) -> list[str]:
