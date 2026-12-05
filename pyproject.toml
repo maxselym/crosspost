@@ -1,11 +1,9 @@
 [project]
 name = "crosspost"
 version = "0.1.0"
-description = "Add your description here"
+description = "Незавершённый Python-сервис для получения публикаций VK и их доставки в Telegram и MAX."
 readme = "README.md"
-authors = [
-    { name = "Maxselym", email = "maxselym@gmail.com" }
-]
+authors = [{ name = "Maxselym", email = "maxselym@gmail.com" }]
 requires-python = ">=3.12"
 dependencies = [
     "aiogram>=3,<4",
