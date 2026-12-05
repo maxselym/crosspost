@@ -4,11 +4,12 @@ import asyncio
 import mimetypes
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from crosspost.config import Settings
+if TYPE_CHECKING:
+    from crosspost.config import Settings
 
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".tiff", ".bmp", ".heic"})
 MAX_IMAGE_SIZE = 50 * 1024 * 1024
