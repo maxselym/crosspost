@@ -141,16 +141,9 @@ async def test_publish_album_uploads_in_order_and_sends_one_message(
     assert published_payload == {
         "text": "Альбом",
         "attachments": [
-            {
-                "type": "image",
-                "payload": {
-                    "photos": {
-                        "0": {"token": "token-0"},
-                        "1": {"token": "token-1"},
-                        "2": {"token": "token-2"},
-                    }
-                },
-            }
+            {"type": "image", "payload": {"token": "token-0"}},
+            {"type": "image", "payload": {"token": "token-1"}},
+            {"type": "image", "payload": {"token": "token-2"}},
         ],
     }
 
