@@ -96,19 +96,16 @@ class MaxPublisher:
         for path in paths:
             await self._validate_photo(path)
 
-        uploaded: dict[str, dict[str, str]] = {}
-        for index, path in enumerate(paths):
+        attachments: list[dict[str, Any]] = []
+        for path in paths:
             token = await self._upload_photo(path)
-            uploaded[str(index)] = {"token": token}
+            attachments.append(
+                {"type": "image", "payload": {"token": token}}
+            )
 
         payload: dict[str, Any] = {
             "text": caption or "",
-            "attachments": [
-                {
-                    "type": "image",
-                    "payload": {"photos": uploaded},
-                }
-            ],
+            "attachments": attachments,
         }
         if parse_mode is not None:
             payload["format"] = parse_mode
