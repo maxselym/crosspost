@@ -1,11 +1,11 @@
 import asyncio
 import json
-from pathlib import Path
-from collections.abc import Awaitable, Callable
-from functools import wraps
-from typing import Any, TypeVar, cast
 
 import aiosqlite
+from collections.abc import Awaitable, Callable
+from functools import wraps
+from pathlib import Path
+from typing import Any, TypeVar, cast
 
 F = TypeVar("F", bound=Callable[..., Awaitable[Any]])
 
