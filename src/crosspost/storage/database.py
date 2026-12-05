@@ -1,7 +1,23 @@
+import asyncio
 import json
+from collections.abc import Awaitable, Callable
+from functools import wraps
 from pathlib import Path
+from typing import Any, cast
 
 import aiosqlite
+
+
+def _serialized[F: Callable[..., Awaitable[Any]]](method: F) -> F:
+    """Serialize operations that share the same aiosqlite connection."""
+
+    @wraps(method)
+    async def wrapper(self: "Database", *args: Any, **kwargs: Any) -> Any:
+        async with self._operation_lock:
+            return await method(self, *args, **kwargs)
+
+    return cast(F, wrapper)
+
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -64,7 +80,9 @@ class Database:
     def __init__(self, path: Path) -> None:
         self.path = path
         self._connection: aiosqlite.Connection | None = None
+        self._operation_lock = asyncio.Lock()
 
+    @_serialized
     async def connect(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -75,11 +93,13 @@ class Database:
         await self._connection.execute("PRAGMA journal_mode = WAL")
         await self._connection.execute("PRAGMA busy_timeout = 5000")
 
+    @_serialized
     async def initialize(self) -> None:
         connection = self._require_connection()
         await connection.executescript(SCHEMA)
         await connection.commit()
 
+    @_serialized
     async def save_post(self, post: dict) -> bool:
         """
         Сохраняет пост, вложения и delivery для Telegram и MAX
@@ -166,6 +186,7 @@ class Database:
             await connection.rollback()
             raise
 
+    @_serialized
     async def claim_next_telegram_delivery(self) -> dict | None:
         """
         Атомарно захватывает самое старое ожидающее задание Telegram.
@@ -289,6 +310,7 @@ class Database:
             await connection.rollback()
             raise
 
+    @_serialized
     async def claim_next_max_delivery(self, vk_post_id: int | None = None) -> dict | None:
         """
         Атомарно захватывает самое старое ожидающее задание MAX.
@@ -414,6 +436,7 @@ class Database:
             await connection.rollback()
             raise
 
+    @_serialized
     async def mark_delivery_published(
         self,
         delivery_id: int,
@@ -445,6 +468,7 @@ class Database:
 
         await cursor.close()
 
+    @_serialized
     async def mark_delivery_failed(
         self,
         delivery_id: int,
@@ -475,6 +499,7 @@ class Database:
 
         await cursor.close()
 
+    @_serialized
     async def mark_delivery_uncertain(
         self,
         delivery_id: int,
@@ -504,6 +529,7 @@ class Database:
 
         await cursor.close()
 
+    @_serialized
     async def mark_max_delivery_published(
         self,
         delivery_id: int,
@@ -535,6 +561,7 @@ class Database:
 
         await cursor.close()
 
+    @_serialized
     async def mark_max_delivery_failed(
         self,
         delivery_id: int,
@@ -565,6 +592,7 @@ class Database:
 
         await cursor.close()
 
+    @_serialized
     async def retry_failed_max_delivery(self, delivery_id: int) -> None:
         """
         Возвращает в очередь только однозначно не опубликованную MAX-доставку.
@@ -598,6 +626,7 @@ class Database:
 
         await cursor.close()
 
+    @_serialized
     async def mark_max_delivery_uncertain(
         self,
         delivery_id: int,
@@ -627,6 +656,7 @@ class Database:
 
         await cursor.close()
 
+    @_serialized
     async def recover_interrupted_max_deliveries(self) -> int:
         """
         Помечает оставшиеся processing-задания MAX
@@ -657,6 +687,7 @@ class Database:
 
         return count
 
+    @_serialized
     async def recover_interrupted_deliveries(self) -> int:
         """
         Помечает оставшиеся processing-задания Telegram
@@ -687,6 +718,7 @@ class Database:
 
         return count
 
+    @_serialized
     async def close(self) -> None:
         if self._connection is not None:
             await self._connection.close()
