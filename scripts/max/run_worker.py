@@ -2,16 +2,16 @@
 
 uv run python scripts/max/run_worker.py
 uv run python scripts/max/run_worker.py --publish --vk-post-id 3013
+uv run python scripts/max/run_worker.py --publish --retry-delivery-id 28
 """
 
 import argparse
 import asyncio
 import logging
 import ssl
-
-import certifi
 from pathlib import Path
 
+import certifi
 import httpx
 
 from crosspost.config import settings
