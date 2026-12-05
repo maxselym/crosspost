@@ -204,6 +204,8 @@ async def test_both_workers_publish_same_post_concurrently(
     telegram_album = telegram_bot.album_calls[0]["media"]
     assert len(telegram_album) == 2
     assert telegram_album[0].caption.startswith("Интеграционный тест")
+    assert VK_VIDEO_URL in telegram_album[0].caption
+    assert ARTICLE_URL in telegram_album[0].caption
     assert telegram_album[1].caption is None
 
     # The real MaxPublisher uploaded both files and published one album message.
@@ -211,6 +213,8 @@ async def test_both_workers_publish_same_post_concurrently(
     assert len(max_messages) == 1
     max_message = max_messages[0]
     assert max_message["text"].startswith("Интеграционный тест")
+    assert VK_VIDEO_URL in max_message["text"]
+    assert ARTICLE_URL in max_message["text"]
     assert [item["payload"]["token"] for item in max_message["attachments"]] == [
         "image-token-1",
         "image-token-2",
