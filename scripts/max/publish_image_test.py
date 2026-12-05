@@ -33,9 +33,7 @@ async def publish_image(path: Path, caption: str, chat_id: int) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Publish one test image to a MAX chat or channel"
-    )
+    parser = argparse.ArgumentParser(description="Publish one test image to a MAX chat or channel")
     parser.add_argument("image", type=Path, help="Path to a local image")
     parser.add_argument(
         "--chat-id",

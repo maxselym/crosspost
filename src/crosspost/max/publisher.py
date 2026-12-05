@@ -55,9 +55,7 @@ class MaxPublisher:
 
         payload: dict[str, Any] = {
             "text": caption or "",
-            "attachments": [
-                {"type": "image", "payload": {"token": token}}
-            ],
+            "attachments": [{"type": "image", "payload": {"token": token}}],
         }
         if parse_mode is not None:
             payload["format"] = parse_mode
@@ -99,9 +97,7 @@ class MaxPublisher:
         attachments: list[dict[str, Any]] = []
         for path in paths:
             token = await self._upload_photo(path)
-            attachments.append(
-                {"type": "image", "payload": {"token": token}}
-            )
+            attachments.append({"type": "image", "payload": {"token": token}})
 
         payload: dict[str, Any] = {
             "text": caption or "",
@@ -207,6 +203,4 @@ def _validate_photo_file(path: Path) -> None:
 
     size = path.stat().st_size
     if size > MAX_IMAGE_SIZE:
-        raise ValueError(
-            f"Image is too large: {size} bytes; MAX limit is {MAX_IMAGE_SIZE} bytes"
-        )
+        raise ValueError(f"Image is too large: {size} bytes; MAX limit is {MAX_IMAGE_SIZE} bytes")

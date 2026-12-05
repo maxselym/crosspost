@@ -70,9 +70,7 @@ def main() -> int:
         return 1
 
     try:
-        mid = asyncio.run(
-            publish_album(photo_paths, args.caption, args.chat_id)
-        )
+        mid = asyncio.run(publish_album(photo_paths, args.caption, args.chat_id))
     except (httpx.HTTPError, RuntimeError, ValueError, OSError) as error:
         print(f"MAX album publication failed: {error}")
         return 1
