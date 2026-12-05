@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 
 from aiogram import Bot
@@ -8,6 +9,14 @@ class TelegramPublisher:
     def __init__(self, bot: Bot, chat_id: int) -> None:
         self._bot = bot
         self._chat_id = chat_id
+
+    @staticmethod
+    def _photo_input(photo: str | Path) -> str | FSInputFile:
+        if isinstance(photo, Path):
+            if not photo.is_file():
+                raise FileNotFoundError(f"Photo not found: {photo.resolve()}")
+            return FSInputFile(photo)
+        return photo
 
     async def publish_text(
         self,
@@ -28,11 +37,9 @@ class TelegramPublisher:
         caption: str | None = None,
         parse_mode: str | None = "HTML",
     ) -> Message:
-        photo_input = FSInputFile(photo) if isinstance(photo, Path) else photo
-
         return await self._bot.send_photo(
             chat_id=self._chat_id,
-            photo=photo_input,
+            photo=self._photo_input(photo),
             caption=caption,
             parse_mode=parse_mode,
         )
@@ -56,7 +63,7 @@ class TelegramPublisher:
 
     async def publish_album(
         self,
-        photos: list[str | Path],
+        photos: Sequence[str | Path],
         *,
         caption: str | None = None,
         parse_mode: str | None = "HTML",
@@ -64,23 +71,14 @@ class TelegramPublisher:
         if not 2 <= len(photos) <= 10:
             raise ValueError("Telegram album must contain 2 to 10 photos")
 
-        media: list[MediaUnion] = []
-
-        for index, photo in enumerate(photos):
-            if isinstance(photo, Path):
-                if not photo.is_file():
-                    raise FileNotFoundError(f"Photo not found: {photo.resolve()}")
-                photo_input = FSInputFile(photo)
-            else:
-                photo_input = photo
-
-            media.append(
-                InputMediaPhoto(
-                    media=photo_input,
-                    caption=caption if index == 0 else None,
-                    parse_mode=parse_mode if index == 0 else None,
-                )
+        media: list[MediaUnion] = [
+            InputMediaPhoto(
+                media=self._photo_input(photo),
+                caption=caption if index == 0 else None,
+                parse_mode=parse_mode if index == 0 else None,
             )
+            for index, photo in enumerate(photos)
+        ]
 
         return await self._bot.send_media_group(
             chat_id=self._chat_id,
