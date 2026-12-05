@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import aiosqlite
 
+
 def _serialized[F: Callable[..., Awaitable[Any]]](method: F) -> F:
     """Serialize operations that share the same aiosqlite connection."""
 
