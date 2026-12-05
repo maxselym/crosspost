@@ -594,9 +594,7 @@ class Database:
 
         if cursor.rowcount != 1:
             await cursor.close()
-            raise RuntimeError(
-                f"MAX delivery {delivery_id} is not eligible for retry"
-            )
+            raise RuntimeError(f"MAX delivery {delivery_id} is not eligible for retry")
 
         await cursor.close()
 
