@@ -3,14 +3,11 @@ import json
 from collections.abc import Awaitable, Callable
 from functools import wraps
 from pathlib import Path
-from typing import Any, TypeVar, cast
+from typing import Any, cast
 
 import aiosqlite
 
-F = TypeVar("F", bound=Callable[..., Awaitable[Any]])
-
-
-def _serialized(method: F) -> F:
+def _serialized[F: Callable[..., Awaitable[Any]]](method: F) -> F:
     """Serialize operations that share the same aiosqlite connection."""
 
     @wraps(method)
@@ -19,6 +16,7 @@ def _serialized(method: F) -> F:
             return await method(self, *args, **kwargs)
 
     return cast(F, wrapper)
+
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
