@@ -1,9 +1,11 @@
 import asyncio
 import json
+from pathlib import Path
 from collections.abc import Awaitable, Callable
 from functools import wraps
-from pathlib import Path
 from typing import Any, TypeVar, cast
+
+import aiosqlite
 
 F = TypeVar("F", bound=Callable[..., Awaitable[Any]])
 
@@ -17,8 +19,6 @@ def _serialized(method: F) -> F:
             return await method(self, *args, **kwargs)
 
     return cast(F, wrapper)
-
-import aiosqlite
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
