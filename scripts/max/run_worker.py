@@ -1,12 +1,13 @@
 """Preview/publish MAX deliveries from the real SQLite database.
 
-    uv run python scripts/max/run_worker.py
-    uv run python scripts/max/run_worker.py --publish --vk-post-id 3013
+uv run python scripts/max/run_worker.py
+uv run python scripts/max/run_worker.py --publish --vk-post-id 3013
 """
 
 import argparse
 import asyncio
 import logging
+import ssl
 from pathlib import Path
 
 import httpx
@@ -48,15 +49,29 @@ async def preview(database: Database, vk_post_id: int | None) -> None:
     for row in rows:
         logger.info(
             "delivery=%s vk_post=%s date=%s text=%s photos=%s videos=%s links=%s",
-            row["delivery_id"], row["vk_post_id"], row["post_date"],
-            row["text_length"], row["photos"], row["videos"], row["links"],
+            row["delivery_id"],
+            row["vk_post_id"],
+            row["post_date"],
+            row["text_length"],
+            row["photos"],
+            row["videos"],
+            row["links"],
         )
+
+
+def create_ssl_context() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+
+    if settings.max_ca_file is not None:
+        context.load_verify_locations(cafile=settings.max_ca_file)
+
+    return context
 
 
 async def publish(args, database: Database) -> None:
     async with httpx.AsyncClient(
         timeout=settings.upload_timeout_seconds,
-        verify=settings.max_ca_file or True,
+        verify=create_ssl_context(),
         follow_redirects=True,
     ) as client:
         worker = MaxWorker(
@@ -89,7 +104,8 @@ def parse_args():
     parser.add_argument("--limit", type=int, default=1)
     parser.add_argument("--vk-post-id", type=int)
     parser.add_argument(
-        "--publish", action="store_true",
+        "--publish",
+        action="store_true",
         help="разрешить реальную публикацию; без флага только preview",
     )
     args = parser.parse_args()

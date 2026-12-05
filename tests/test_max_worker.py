@@ -126,9 +126,10 @@ async def test_video_delivery_uses_vk_video_url(db, tmp_path):
 @pytest.mark.asyncio
 async def test_photo_album_downloads_and_cleans_files(db, tmp_path):
     await add_post(
-        db, 103, "Альбом",
-        [item("photo", "https://cdn.example/1.jpg"),
-         item("photo", "https://cdn.example/2.jpg")],
+        db,
+        103,
+        "Альбом",
+        [item("photo", "https://cdn.example/1.jpg"), item("photo", "https://cdn.example/2.jpg")],
     )
     publisher, downloader = FakePublisher(), FakeDownloader()
     worker = make_worker(db, publisher, downloader, tmp_path)
@@ -175,9 +176,7 @@ async def test_http_4xx_marks_failed(db, tmp_path):
     request = httpx.Request("POST", "https://platform-api.max.ru/messages")
     response = httpx.Response(400, request=request)
     publisher, downloader = FakePublisher(), FakeDownloader()
-    publisher.errors = [
-        httpx.HTTPStatusError("bad request", request=request, response=response)
-    ]
+    publisher.errors = [httpx.HTTPStatusError("bad request", request=request, response=response)]
     worker = make_worker(db, publisher, downloader, tmp_path)
 
     assert await worker.process_next()
@@ -198,6 +197,7 @@ async def test_empty_post_marks_failed(db, tmp_path):
     assert "nothing_to_publish" in row["error"]
     assert publisher.calls == []
 
+
 @pytest.mark.asyncio
 async def test_recover_interrupted_max_delivery_does_not_touch_telegram(db):
     await add_post(db, 109, "Прерванная публикация")
@@ -212,4 +212,3 @@ async def test_recover_interrupted_max_delivery_does_not_touch_telegram(db):
     assert max_row["outcome_uncertain"] == 1
     assert max_row["needs_review"] == 1
     assert telegram_row["status"] == "pending"
-
