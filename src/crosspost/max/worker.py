@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from pathlib import Path
 from urllib.parse import urlparse
@@ -70,7 +71,7 @@ class MaxWorker:
             else:
                 await self._mark_uncertain(delivery_id, message)
         else:
-            remote_id = sent_ids[0] if len(sent_ids) == 1 else str(sent_ids)
+            remote_id = sent_ids[0] if len(sent_ids) == 1 else json.dumps(sent_ids, ensure_ascii=False)
             await self._mark_published(delivery_id, remote_id)
         finally:
             self._remove_files(temp_paths)

@@ -197,3 +197,19 @@ async def test_empty_post_marks_failed(db, tmp_path):
     assert row["status"] == "failed"
     assert "nothing_to_publish" in row["error"]
     assert publisher.calls == []
+
+@pytest.mark.asyncio
+async def test_recover_interrupted_max_delivery_does_not_touch_telegram(db):
+    await add_post(db, 109, "Прерванная публикация")
+    claimed = await db.claim_next_max_delivery()
+    assert claimed is not None
+
+    assert await db.recover_interrupted_max_deliveries() == 1
+
+    max_row = await get_delivery(db, 109, "max")
+    telegram_row = await get_delivery(db, 109, "telegram")
+    assert max_row["status"] == "processing"
+    assert max_row["outcome_uncertain"] == 1
+    assert max_row["needs_review"] == 1
+    assert telegram_row["status"] == "pending"
+
