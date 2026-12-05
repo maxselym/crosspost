@@ -8,6 +8,8 @@ import argparse
 import asyncio
 import logging
 import ssl
+
+import certifi
 from pathlib import Path
 
 import httpx
@@ -60,7 +62,7 @@ async def preview(database: Database, vk_post_id: int | None) -> None:
 
 
 def create_ssl_context() -> ssl.SSLContext:
-    context = ssl.create_default_context()
+    context = ssl.create_default_context(cafile=certifi.where())
 
     if settings.max_ca_file is not None:
         context.load_verify_locations(cafile=settings.max_ca_file)
