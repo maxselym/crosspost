@@ -565,6 +565,41 @@ class Database:
 
         await cursor.close()
 
+    async def retry_failed_max_delivery(self, delivery_id: int) -> None:
+        """
+        Возвращает в очередь только однозначно не опубликованную MAX-доставку.
+
+        Повтор запрещён, если доставка не failed, уже имеет remote_message_id
+        или требует ручной проверки.
+        """
+        connection = self._require_connection()
+
+        cursor = await connection.execute(
+            """
+            UPDATE deliveries
+            SET status = 'pending',
+                error = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+              AND platform = 'max'
+              AND status = 'failed'
+              AND remote_message_id IS NULL
+              AND outcome_uncertain = 0
+              AND needs_review = 0
+            """,
+            (delivery_id,),
+        )
+
+        await connection.commit()
+
+        if cursor.rowcount != 1:
+            await cursor.close()
+            raise RuntimeError(
+                f"MAX delivery {delivery_id} is not eligible for retry"
+            )
+
+        await cursor.close()
+
     async def mark_max_delivery_uncertain(
         self,
         delivery_id: int,
