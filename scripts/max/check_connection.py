@@ -1,8 +1,19 @@
 import json
+import ssl
 
+import certifi
 import httpx
 
 from crosspost.config import settings
+
+
+def create_ssl_context() -> ssl.SSLContext:
+    context = ssl.create_default_context(cafile=certifi.where())
+
+    if settings.max_ca_file is not None:
+        context.load_verify_locations(cafile=settings.max_ca_file)
+
+    return context
 
 
 def print_response(response: httpx.Response) -> dict | None:
@@ -29,7 +40,7 @@ def main() -> None:
     base_url = str(settings.max_api_url).rstrip("/")
     token = settings.max_bot_token.get_secret_value()
 
-    verify = str(settings.max_ca_file) if settings.max_ca_file is not None else True
+    verify = create_ssl_context()
 
     headers = {"Authorization": token}
 
