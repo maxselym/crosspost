@@ -289,6 +289,131 @@ class Database:
             await connection.rollback()
             raise
 
+    async def claim_next_max_delivery(self, vk_post_id: int | None = None) -> dict | None:
+        """
+        Атомарно захватывает самое старое ожидающее задание MAX.
+
+        Возвращает delivery, post и media либо None.
+        """
+        connection = self._require_connection()
+
+        await connection.execute("BEGIN IMMEDIATE")
+
+        try:
+            cursor = await connection.execute(
+                """
+                SELECT
+                    d.id AS delivery_id,
+                    d.post_id,
+                    d.platform,
+                    d.status,
+                    p.vk_group_id,
+                    p.vk_post_id,
+                    p.owner_id,
+                    p.post_date,
+                    p.text,
+                    p.source_url,
+                    p.raw_json
+                FROM deliveries AS d
+                JOIN posts AS p ON p.id = d.post_id
+                WHERE d.platform = 'max'
+                  AND (? IS NULL OR p.vk_post_id = ?)
+                  AND d.status = 'pending'
+                  AND d.outcome_uncertain = 0
+                  AND d.needs_review = 0
+                ORDER BY p.post_date ASC, d.id ASC
+                LIMIT 1
+                """,
+                (vk_post_id, vk_post_id),
+            )
+
+            row = await cursor.fetchone()
+            await cursor.close()
+
+            if row is None:
+                await connection.commit()
+                return None
+
+            delivery_id = row["delivery_id"]
+            post_id = row["post_id"]
+
+            update_cursor = await connection.execute(
+                """
+                UPDATE deliveries
+                SET status = 'processing',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                  AND status = 'pending'
+                """,
+                (delivery_id,),
+            )
+
+            if update_cursor.rowcount != 1:
+                await update_cursor.close()
+                await connection.rollback()
+                return None
+
+            await update_cursor.close()
+
+            media_cursor = await connection.execute(
+                """
+                SELECT
+                    id,
+                    position,
+                    media_type,
+                    original_url,
+                    raw_json
+                FROM media
+                WHERE post_id = ?
+                ORDER BY position ASC
+                """,
+                (post_id,),
+            )
+
+            media_rows = await media_cursor.fetchall()
+            await media_cursor.close()
+
+            await connection.commit()
+
+            delivery = {
+                "id": delivery_id,
+                "post_id": post_id,
+                "platform": row["platform"],
+                "status": "processing",
+            }
+
+            post = {
+                "id": post_id,
+                "vk_group_id": row["vk_group_id"],
+                "vk_post_id": row["vk_post_id"],
+                "owner_id": row["owner_id"],
+                "post_date": row["post_date"],
+                "text": row["text"],
+                "source_url": row["source_url"],
+                "raw_json": json.loads(row["raw_json"]),
+            }
+
+            media = [
+                {
+                    "id": item["id"],
+                    "position": item["position"],
+                    "media_type": item["media_type"],
+                    "original_url": item["original_url"],
+                    "raw_json": json.loads(item["raw_json"]),
+                }
+                for item in media_rows
+            ]
+
+            return {
+                "delivery": delivery,
+                "post": post,
+                "media": media,
+            }
+
+        except Exception:
+            await connection.rollback()
+            raise
+
     async def mark_delivery_published(
         self,
         delivery_id: int,
@@ -378,6 +503,161 @@ class Database:
             raise RuntimeError(f"Cannot mark Telegram delivery {delivery_id} as uncertain")
 
         await cursor.close()
+
+    async def mark_max_delivery_published(
+        self,
+        delivery_id: int,
+        remote_message_id: str,
+    ) -> None:
+        connection = self._require_connection()
+
+        cursor = await connection.execute(
+            """
+            UPDATE deliveries
+            SET status = 'published',
+                remote_message_id = ?,
+                error = NULL,
+                outcome_uncertain = 0,
+                needs_review = 0,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+              AND platform = 'max'
+              AND status = 'processing'
+            """,
+            (remote_message_id, delivery_id),
+        )
+
+        await connection.commit()
+
+        if cursor.rowcount != 1:
+            await cursor.close()
+            raise RuntimeError(f"Cannot mark MAX delivery {delivery_id} as published")
+
+        await cursor.close()
+
+    async def mark_max_delivery_failed(
+        self,
+        delivery_id: int,
+        error: str,
+    ) -> None:
+        connection = self._require_connection()
+
+        cursor = await connection.execute(
+            """
+            UPDATE deliveries
+            SET status = 'failed',
+                error = ?,
+                outcome_uncertain = 0,
+                needs_review = 0,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+              AND platform = 'max'
+              AND status = 'processing'
+            """,
+            (error, delivery_id),
+        )
+
+        await connection.commit()
+
+        if cursor.rowcount != 1:
+            await cursor.close()
+            raise RuntimeError(f"Cannot mark MAX delivery {delivery_id} as failed")
+
+        await cursor.close()
+
+    async def retry_failed_max_delivery(self, delivery_id: int) -> None:
+        """
+        Возвращает в очередь только однозначно не опубликованную MAX-доставку.
+
+        Повтор запрещён, если доставка не failed, уже имеет remote_message_id
+        или требует ручной проверки.
+        """
+        connection = self._require_connection()
+
+        cursor = await connection.execute(
+            """
+            UPDATE deliveries
+            SET status = 'pending',
+                error = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+              AND platform = 'max'
+              AND status = 'failed'
+              AND remote_message_id IS NULL
+              AND outcome_uncertain = 0
+              AND needs_review = 0
+            """,
+            (delivery_id,),
+        )
+
+        await connection.commit()
+
+        if cursor.rowcount != 1:
+            await cursor.close()
+            raise RuntimeError(
+                f"MAX delivery {delivery_id} is not eligible for retry"
+            )
+
+        await cursor.close()
+
+    async def mark_max_delivery_uncertain(
+        self,
+        delivery_id: int,
+        error: str,
+    ) -> None:
+        connection = self._require_connection()
+
+        cursor = await connection.execute(
+            """
+            UPDATE deliveries
+            SET error = ?,
+                outcome_uncertain = 1,
+                needs_review = 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+              AND platform = 'max'
+              AND status = 'processing'
+            """,
+            (error, delivery_id),
+        )
+
+        await connection.commit()
+
+        if cursor.rowcount != 1:
+            await cursor.close()
+            raise RuntimeError(f"Cannot mark MAX delivery {delivery_id} as uncertain")
+
+        await cursor.close()
+
+    async def recover_interrupted_max_deliveries(self) -> int:
+        """
+        Помечает оставшиеся processing-задания MAX
+        как требующие ручной проверки.
+
+        Возвращает количество новых обнаруженных заданий.
+        """
+        connection = self._require_connection()
+
+        cursor = await connection.execute(
+            """
+            UPDATE deliveries
+            SET error = 'Application stopped during MAX delivery',
+                outcome_uncertain = 1,
+                needs_review = 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE platform = 'max'
+            AND status = 'processing'
+            AND outcome_uncertain = 0
+            AND needs_review = 0
+            """
+        )
+
+        await connection.commit()
+
+        count = cursor.rowcount
+        await cursor.close()
+
+        return count
 
     async def recover_interrupted_deliveries(self) -> int:
         """
