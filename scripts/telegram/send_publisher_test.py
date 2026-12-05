@@ -1,9 +1,8 @@
 import asyncio
-from pathlib import Path
 
 from aiogram import Bot
 
-from crosspost.config import Settings
+from crosspost.config import ROOT, Settings
 from crosspost.telegram.publisher import TelegramPublisher
 
 
@@ -12,7 +11,7 @@ async def main() -> None:
     bot = Bot(token=settings.tg_bot_token.get_secret_value())
     publisher = TelegramPublisher(bot, settings.tg_chat_id)
 
-    video_path = Path("media/file_example_MP4_1280_10MG.mp4")
+    video_path = ROOT / "media" / "file_example_MP4_1280_10MG.mp4"
 
     try:
         print("Testing photo publication...")

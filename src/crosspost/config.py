@@ -3,10 +3,12 @@ from pathlib import Path
 from pydantic import AnyHttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+ROOT = Path(__file__).resolve().parents[2]  # C:\Dev\crosspost
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -51,7 +53,11 @@ class Settings(BaseSettings):
     @field_validator("max_ca_file")
     @classmethod
     def validate_ca_file(cls, value: Path | None) -> Path | None:
-        if value is not None and not value.is_file():
+        if value is None:
+            return None
+        if not value.is_absolute():
+            value = ROOT / value
+        if not value.is_file():
             raise ValueError(f"CA file not found: {value}")
         return value
 
