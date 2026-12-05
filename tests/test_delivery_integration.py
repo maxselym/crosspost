@@ -4,7 +4,9 @@ Only the external Telegram/MAX APIs and VK media HTTP response are faked.
 The workers, publishers, SQLite database and MediaDownloader are real.
 """
 
+import asyncio
 import json
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -31,7 +33,6 @@ class FakeTelegramBot:
 
     def __init__(self) -> None:
         self.album_calls: list[dict] = []
-        self.text_calls: list[dict] = []
         self._next_message_id = 7000
 
     def _message(self) -> SimpleNamespace:
@@ -39,9 +40,6 @@ class FakeTelegramBot:
         return SimpleNamespace(message_id=self._next_message_id)
 
     async def send_message(self, *, chat_id, text, parse_mode=None):
-        self.text_calls.append(
-            {"chat_id": chat_id, "text": text, "parse_mode": parse_mode}
-        )
         return self._message()
 
     async def send_photo(self, *, chat_id, photo, caption=None, parse_mode=None):
@@ -186,7 +184,7 @@ async def test_both_workers_publish_same_post_concurrently(
         )
 
         # Deliberately use the same Database connection from both workers.
-        results = await __import__("asyncio").gather(
+        results = await asyncio.gather(
             telegram_worker.process_next(),
             max_worker.process_next(),
         )
@@ -218,11 +216,13 @@ async def test_both_workers_publish_same_post_concurrently(
         "image-token-2",
     ]
 
-    assert downloaded_urls == [
-        "https://cdn.example/first.jpg",
-        "https://cdn.example/second.jpg",
-        "https://cdn.example/first.jpg",
-        "https://cdn.example/second.jpg",
-    ]
+    assert Counter(downloaded_urls) == Counter(
+        [
+            "https://cdn.example/first.jpg",
+            "https://cdn.example/second.jpg",
+            "https://cdn.example/first.jpg",
+            "https://cdn.example/second.jpg",
+        ]
+    )
     assert not list((tmp_path / "telegram-work").glob("*"))
     assert not list((tmp_path / "max-work").glob("*"))
