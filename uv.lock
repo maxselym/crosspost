@@ -256,8 +256,8 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiogram" },
-    { name = "certifi" },
     { name = "aiosqlite" },
+    { name = "certifi" },
     { name = "httpx" },
     { name = "pydantic-settings" },
     { name = "yt-dlp" },
@@ -275,6 +275,7 @@ dev = [
 requires-dist = [
     { name = "aiogram", specifier = ">=3,<4" },
     { name = "aiosqlite", specifier = ">=0.22.1" },
+    { name = "certifi", specifier = ">=2025.1.31" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "yt-dlp", specifier = ">=2026.11.23" },

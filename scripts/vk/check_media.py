@@ -6,7 +6,6 @@ import httpx
 from crosspost.config import Settings
 from crosspost.vk.client import VKClient
 
-
 PHOTO_ID = 456245152
 VIDEO_ID = 456239081
 VIDEO_OWNER_ID = -227892646

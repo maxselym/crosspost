@@ -41,19 +41,14 @@ class MediaDownloader:
                         response.raise_for_status()
 
                         with temporary_path.open("wb") as output:
-                            async for chunk in response.aiter_bytes(
-                                chunk_size=self._chunk_size
-                            ):
+                            async for chunk in response.aiter_bytes(chunk_size=self._chunk_size):
                                 output.write(chunk)
 
                     os.replace(temporary_path, destination)
                     return destination
 
                 except httpx.HTTPStatusError as error:
-                    if (
-                        error.response.status_code != 429
-                        or attempt == MAX_ATTEMPTS
-                    ):
+                    if error.response.status_code != 429 or attempt == MAX_ATTEMPTS:
                         raise
 
                     await asyncio.sleep(RETRY_DELAY_SECONDS)

@@ -39,14 +39,9 @@ def parse_args() -> argparse.Namespace:
 
 async def main() -> None:
     args = parse_args()
-    since_timestamp = int(
-        datetime.combine(args.since, time.min, tzinfo=VK_TIMEZONE).timestamp()
-    )
+    since_timestamp = int(datetime.combine(args.since, time.min, tzinfo=VK_TIMEZONE).timestamp())
 
-    print(
-        f"Загрузка VK с {args.since:%d.%m.%Y} включительно "
-        "(00:00 MSK, UTC+3)"
-    )
+    print(f"Загрузка VK с {args.since:%d.%m.%Y} включительно (00:00 MSK, UTC+3)")
 
     async with VKClient(
         token=settings.vk_access_token.get_secret_value(),
@@ -81,10 +76,7 @@ async def main() -> None:
                 f"date={post['post_date']}, attachments={len(post['media'])}"
             )
 
-    print(
-        f"Готово: получено {len(posts)}, "
-        f"новых {saved_count}, уже существовало {existing_count}."
-    )
+    print(f"Готово: получено {len(posts)}, новых {saved_count}, уже существовало {existing_count}.")
 
 
 if __name__ == "__main__":

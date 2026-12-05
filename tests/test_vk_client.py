@@ -87,7 +87,6 @@ async def test_get_wall_posts_since_paginates_and_stops_before_older_posts():
         ]
 
 
-
 @pytest.mark.asyncio
 async def test_get_wall_posts_rejects_count_over_vk_limit():
     async with VKClient(token="test-token", api_version="5.199") as vk:

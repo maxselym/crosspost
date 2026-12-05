@@ -179,7 +179,6 @@ async def test_recover_interrupted_deliveries(database: Database) -> None:
     assert await database.recover_interrupted_deliveries() == 0
 
 
-
 @pytest.mark.asyncio
 async def test_retry_failed_max_delivery(database: Database) -> None:
     await add_post(database, 601, 100)
